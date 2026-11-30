@@ -62,9 +62,9 @@ MAP_URL = (
 )
 
 CCI_COLORS = {
-    "Q1 - Highest CCI": "#8B0000",
-    "Q2 - Medium CCI": "#FDBB84",
-    "Q3 - Lowest CCI": "#FFF2AE",
+    "Q1 - Highest CCI": "#FF0000",
+    "Q2 - Medium CCI": "#FFC000",
+    "Q3 - Lowest CCI": "#008000",
 }
 
 CCI_GROUPS = list(CCI_COLORS.keys())
