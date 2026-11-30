@@ -650,61 +650,77 @@ def merge_cci_map(boundaries, ranking):
 
     return map_data, boundary_col
 
-
-# ============================================================
-# 8. DRAW MAP WITH ONLY Q1, Q2 AND Q3
-# ============================================================
+# Draw cci district map 
 
 def draw_cci_district_map(map_data, district_col):
     """
-    Draw the district map using only:
-    Q1 - Highest CCI
-    Q2 - Medium CCI
-    Q3 - Lowest CCI
-
-    Missing matches are not assigned a fourth category and
-    are not included in the legend.
+    Draw the Maharashtra district map with hover tooltips.
+    Tooltip shows District, PCA-CCI Score and Rank.
     """
 
+    import html
+
     if map_data is None or map_data.empty:
-        raise ValueError(
-            "There is no district map data to display."
-        )
+        raise ValueError("There is no district map data to display.")
 
     if "CCI_Group" not in map_data.columns:
-        raise ValueError(
-            "CCI_Group is missing from the merged map data."
-        )
+        raise ValueError("CCI_Group is missing from the merged map data.")
 
     if "Rank" not in map_data.columns:
-        raise ValueError(
-            "Rank is missing from the merged map data."
-        )
+        raise ValueError("Rank is missing from the merged map data.")
 
-    fig, ax = plt.subplots(
-        figsize=(13, 13),
-    )
+    fig, ax = plt.subplots(figsize=(13, 13))
 
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
 
-    # Plot only the three requested CCI categories.
-    for group in CCI_GROUPS:
+    # Draw each district separately so it can have its own tooltip.
+    for index, row in map_data.iterrows():
 
-        subset = map_data.loc[
-            map_data["CCI_Group"] == group
-        ]
+        group = row["CCI_Group"]
 
-        if not subset.empty:
-            subset.plot(
-                ax=ax,
-                color=CCI_COLORS[group],
-                edgecolor="black",
-                linewidth=0.65,
-                zorder=2,
-            )
+        if group not in CCI_GROUPS:
+            continue
 
-    # Label districts with district name and rank.
+        district_name = str(row[district_col])
+        score = row["PCA_CCI"]
+        rank = row["Rank"]
+
+        if pd.notna(score):
+            score_text = f"{float(score):.4f}"
+        else:
+            score_text = "N/A"
+
+        if pd.notna(rank):
+            rank_text = str(int(rank))
+        else:
+            rank_text = "N/A"
+
+        tooltip = (
+            f"District: {district_name} | "
+            f"PCA-CCI Score: {score_text} | "
+            f"Rank: {rank_text}"
+        )
+
+        # Draw the district using the original colours and boundaries.
+        district_gdf = gpd.GeoDataFrame(
+            [row],
+            geometry="geometry",
+            crs=map_data.crs,
+        )
+
+        district_gdf.plot(
+            ax=ax,
+            color=CCI_COLORS[group],
+            edgecolor="black",
+            linewidth=0.65,
+            zorder=2,
+        )
+
+        # Add a unique ID to the district polygon.
+        ax.collections[-1].set_gid(f"district_{index}")
+
+    # Keep the original district labels and ranks.
     for _, row in map_data.iterrows():
 
         geometry = row.geometry
@@ -712,21 +728,15 @@ def draw_cci_district_map(map_data, district_col):
         if geometry is None or geometry.is_empty:
             continue
 
-        # Skip labels for unmatched districts.
         if row["CCI_Group"] not in CCI_GROUPS:
             continue
 
         point = geometry.representative_point()
-
         district_name = str(row[district_col])
-
         rank = row["Rank"]
 
         if pd.notna(rank):
-            label = (
-                f"{district_name}\n"
-                f"Rank {int(rank)}"
-            )
+            label = f"{district_name}\nRank {int(rank)}"
         else:
             label = district_name
 
@@ -747,7 +757,7 @@ def draw_cci_district_map(map_data, district_col):
             },
         )
 
-    # Legend contains exactly three categories.
+    # Original three-category legend.
     legend_items = [
         mpatches.Patch(
             facecolor=CCI_COLORS[group],
@@ -769,7 +779,7 @@ def draw_cci_district_map(map_data, district_col):
     ax.set_title(
         "Maharashtra Climate Change Index (CCI)\n"
         "PCA-Based District Ranking: Q1, Q2 and Q3",
-        fontsize=16,
+        fontsize=15,
         fontweight="bold",
         pad=18,
     )
@@ -778,8 +788,52 @@ def draw_cci_district_map(map_data, district_col):
     ax.set_aspect("equal")
     fig.tight_layout()
 
-    return fig
+    # Save the map as SVG and attach a tooltip to each district.
+    svg_buffer = io.StringIO()
+    fig.savefig(
+        svg_buffer,
+        format="svg",
+        bbox_inches="tight",
+    )
 
+    svg = svg_buffer.getvalue()
+
+    for index, row in map_data.iterrows():
+
+        if row["CCI_Group"] not in CCI_GROUPS:
+            continue
+
+        district_name = str(row[district_col])
+        score = row["PCA_CCI"]
+        rank = row["Rank"]
+
+        score_text = (
+            f"{float(score):.4f}"
+            if pd.notna(score) else "N/A"
+        )
+
+        rank_text = (
+            str(int(rank))
+            if pd.notna(rank) else "N/A"
+        )
+
+        tooltip = html.escape(
+            f"District: {district_name} | "
+            f"PCA-CCI Score: {score_text} | "
+            f"Rank: {rank_text}"
+        )
+
+        svg_id = f'<g id="district_{index}">'
+
+        svg = svg.replace(
+            svg_id,
+            svg_id + f"<title>{tooltip}</title>",
+            1,
+        )
+
+    plt.close(fig)
+
+    return svg
 
 # ============================================================
 # 9. PAGE HEADER
