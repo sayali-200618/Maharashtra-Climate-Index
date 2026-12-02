@@ -4,7 +4,7 @@ Ranks 36 districts of Maharashtra based on four climate indicators using Princip
 
 ## Live Demo
 
-🌐 **Streamlit App:** (https://maharashtra-climate-index-vc8brerjjdmz6fjxmgu2mi.streamlit.app/)
+🌐 **Streamlit App:** https://maharashtra-climate-index-vc8brerjjdmz6fjxmgu2mi.streamlit.app/
 
 ## About the Project
 
